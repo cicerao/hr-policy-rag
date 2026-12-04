@@ -104,3 +104,10 @@ def test_the_model_is_never_called_when_nothing_was_retrieved():
 def test_prompt_carries_the_reference_of_each_passage():
     hits = retrieve("What is the night shift premium?", "employee")
     assert build_prompt("q", hits).startswith("Passages:\n\n[night-shift#Premium]")
+
+
+def test_keyword_ranking_gets_no_vote_when_it_found_nothing_solid():
+    # "paycheck" appears in no passage title, so BM25 is weak here and the embedding order stands alone.
+    index = Hybrid(readable("employee"), embed=fake_embed)
+    hits = index.search("When does my paycheck arrive?")
+    assert hits and "paid" in hits[0].passage.text.lower()

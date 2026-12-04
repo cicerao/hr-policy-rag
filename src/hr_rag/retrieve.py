@@ -92,11 +92,13 @@ class Hybrid:
         self.last_top_cosine = round(cosine[dense_order[0]], 3) if dense_order else None
         lexical_hits = self.lexical.rank(question)
         lexical_order = [self.passages.index(h.passage) for h in lexical_hits]
-        supported = (lexical_hits and lexical_hits[0].score >= MIN_SCORE) or (dense_order and cosine[dense_order[0]] >= MIN_COSINE)
-        if not supported:
+        if not (lexical_hits and lexical_hits[0].score >= MIN_SCORE) and not (dense_order and cosine[dense_order[0]] >= MIN_COSINE):
             return []
+        # A ranker with nothing to say does not get a vote. When no passage shares enough
+        # words with the question, the keyword order is noise, and meaning decides alone.
+        confident = bool(lexical_hits) and lexical_hits[0].score >= MIN_SCORE
         fused = Counter()
-        for order in (dense_order, lexical_order):
+        for order in ((dense_order, lexical_order) if confident else (dense_order,)):
             for rank, i in enumerate(order, start=1):
                 fused[i] += 1 / (self.rrf_k + rank)
         return [Hit(self.passages[i], round(cosine[i], 3)) for i, _ in fused.most_common()]
