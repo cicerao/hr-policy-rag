@@ -16,7 +16,7 @@ The documents are synthetic. I built an HR knowledge base like this for a manufa
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                   # 13 tests
+pytest                   # 14 tests
 python evals/run.py      # the golden set against lexical retrieval. No downloads, no API key.
 ```
 
@@ -51,18 +51,34 @@ Lexical retrieval (BM25, the classic keyword ranking) on that set:
 | No answer when the documents do not cover it | 4 of 4 |
 | Restricted passages returned to the wrong role | 0 |
 
-That second row is the reason this repository exists. "What do guests have to wear in the plant?" shares no useful word with a policy that says "Visitors receive glasses and hearing protection at the front desk". A person sees the same question. A keyword ranking sees nothing. If I had only tested with questions written in the policy's vocabulary, I would have shipped a system that scores 100 percent and fails the first employee who phrases things their own way.
+The paraphrase row is the reason this repository exists. "What do guests have to wear in the plant?" shares no useful word with a policy that says "Visitors receive glasses and hearing protection at the front desk". A person sees the same question. A keyword ranking sees nothing. If I had only tested with questions written in the policy's vocabulary, I would have shipped a system that scores 100 percent and fails the first employee who phrases things their own way.
 
 ## The second ranker
 
-`Hybrid` in `src/hr_rag/retrieve.py` adds an embedding model and fuses the two rankings by reciprocal rank. BM25 still catches exact terms such as "band P3". The embedding model catches meaning.
+`Hybrid` in `src/hr_rag/retrieve.py` adds an embedding model (`BAAI/bge-small-en-v1.5`, small enough for a laptop CPU) and fuses the two rankings by reciprocal rank. BM25 still catches exact terms such as "band P3". The embedding model catches meaning.
 
 ```bash
 pip install -e ".[embeddings]"
 python evals/run.py --ranker hybrid --show
 ```
 
-This downloads a small English model (`BAAI/bge-small-en-v1.5`) the first time. The `hybrid` job in CI runs it on every push and prints every case with its score.
+The same 35 questions, measured in CI on every push:
+
+| Measure | Lexical | Hybrid |
+|---|---|---|
+| Right passage in the top 3, direct questions | 21 of 21 | 21 of 21 |
+| Right passage in the top 3, paraphrases | 1 of 7 | 7 of 7 |
+| Right passage in first place, all 28 answerable | 21 of 28 | 26 of 28 |
+| No answer when the documents do not cover it | 4 of 4 | 4 of 4 |
+| Restricted passages returned to the wrong role | 0 | 0 |
+
+It did not get there on the first run. The first hybrid version found 4 of the 7 paraphrases. The three it missed had the right passage ranked first by the embedding model and pushed down by BM25, which had matched common words such as "work" and "get" in unrelated policies. The fix was one rule: the keyword ranking only votes in the fusion when it found something solid. When no passage shares enough words with the question, meaning decides alone. The questions did not change between runs. The ranker did.
+
+## What these numbers do not prove
+
+- **The set is small.** 35 questions over 32 passages is enough to catch a broken ranker and too few to promise a recall figure on real documents. On a real system I grow the golden set from the questions people actually ask.
+- **The bar for "no answer" is thin with this model.** The closest passage to "What is the dress code for the office?" scores 0.619. The closest to a real paraphrase scores 0.633. The bar sits at 0.62 between them. It holds on this set, and I would not trust a single similarity number to make that call in production. There I would add a check by the model on the retrieved passages, graded by its own evaluation.
+- **A blocked question can still pull unrelated passages.** When a supervisor asks how long warnings stay in the employee file, the HR passage is never a candidate, so nothing leaks. The hybrid ranker then returns the nearest passages the supervisor may read, which are about something else. The model is instructed to say the passages do not answer. That behavior is in the prompt and is not measured here.
 
 ## How the pieces fit
 
@@ -94,8 +110,6 @@ flowchart LR
 **One passage per section, with the title attached.** A policy section answers one question. A fixed window of characters would separate "15 days per year" from the word "vacation". The heading "Carryover" alone does not say what carries over, so the document title travels with every passage.
 
 **No answer is a result, and it is measured.** A question outside the corpus returns nothing and the person is told to ask HR. The bar that decides this is set from the golden set, and four cases keep it honest.
-
-**A refusal is not replaced by a near miss.** When an employee asks about salary bands, the system does not hand back the pay stub policy because it also mentions pay. Below the bar, it says the documents they can read do not cover it.
 
 **Retrieval is measured without a model.** If the wrong passage reaches the model, no prompt fixes the answer. Measuring retrieval alone is fast, free, and tells me which half of the system is wrong.
 

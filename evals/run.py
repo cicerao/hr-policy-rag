@@ -22,7 +22,7 @@ CASES = yaml.safe_load((Path(__file__).parent / "golden.yaml").read_text())["cas
 # so its gate is on the questions that use the policy's own words.
 GATES = {
     "lexical": {"recall_at_3_direct": 0.95, "no_answer_correct": 1.0, "restricted_leaks": 0},
-    "hybrid": {"recall_at_3": 0.90, "no_answer_correct": 1.0, "restricted_leaks": 0},
+    "hybrid": {"recall_at_3": 0.95, "recall_at_3_paraphrase": 0.85, "no_answer_correct": 1.0, "restricted_leaks": 0},
 }
 HR_ONLY = {p.ref for p in load() if p.audience == "hr"}
 

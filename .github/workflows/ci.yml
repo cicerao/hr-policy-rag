@@ -24,4 +24,4 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[embeddings]"
       - name: Retrieval evaluation, BM25 fused with embeddings
-        run: python evals/run.py --ranker hybrid --show --report
+        run: python evals/run.py --ranker hybrid --show
