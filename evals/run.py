@@ -33,7 +33,9 @@ def run(ranker=None) -> dict:
         hits = retrieve(case["question"], case["role"], ranker=ranker)
         refs = [h.passage.ref for h in hits]
         rank = refs.index(case["expect"]) + 1 if case.get("expect") in refs else 0
-        by_kind[case["kind"]].append({**case, "refs": refs, "rank": rank, "top_score": hits[0].score if hits else None})
+        current = getattr(ranker, "current", None)
+        by_kind[case["kind"]].append({**case, "refs": refs, "rank": rank, "top_score": hits[0].score if hits else None,
+                                      "closest": getattr(current, "last_top_cosine", None)})
     answerable = by_kind["direct"] + by_kind["paraphrase"]
 
     def recall(rows, k):
@@ -52,30 +54,39 @@ def run(ranker=None) -> dict:
     }
 
 
-def default_embedder_once():
+def hybrid_factory():
     """Load the model once and remember each text, so the three role indexes do not embed the corpus three times."""
     from hr_rag.retrieve import default_embedder
 
-    model, cache = default_embedder(), {}
+    passage_model, question_model = default_embedder()
+    cache = {}
 
     def embed(texts):
         new = [t for t in texts if t not in cache]
-        cache.update(zip(new, model(new)))
+        cache.update(zip(new, passage_model(new)))
         return [cache[t] for t in texts]
 
-    return embed, cache
+    indexes = {}
+
+    def factory(passages):
+        key = tuple(p.ref for p in passages)
+        if key not in indexes:
+            indexes[key] = Hybrid(passages, embed=embed, embed_query=question_model)
+        factory.current = indexes[key]
+        return indexes[key]
+
+    return factory
 
 
 def main() -> int:
     name = "hybrid" if "hybrid" in sys.argv else "lexical"
     ranker = Bm25
     if name == "hybrid":
-        embed, cache = default_embedder_once()
-        ranker = lambda passages: Hybrid(passages, embed=embed)  # noqa: E731
+        ranker = hybrid_factory()
     result = run(ranker)
     if "--show" in sys.argv:
         for r in result["rows"]:
-            print(f"{r['kind']:11} rank {r['rank']}  score {r['top_score']}  {r['question']}  ->  {r['refs'][:1]}")
+            print(f"{r['kind']:11} rank {r['rank']}  closest {r['closest']}  {r['question']}  ->  {r['refs'][:1]}")
         print()
     print(f"ranker                   {name}")
     for measure in ("recall_at_1", "recall_at_3", "mrr", "recall_at_3_direct", "recall_at_3_paraphrase", "no_answer_correct", "restricted_leaks"):

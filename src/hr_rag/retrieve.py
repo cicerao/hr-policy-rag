@@ -75,16 +75,21 @@ class Hybrid:
     model can be swapped and the tests can run without one.
     """
 
-    def __init__(self, passages: list[Passage], embed=None, rrf_k: int = 60):
+    def __init__(self, passages: list[Passage], embed=None, embed_query=None, rrf_k: int = 60):
         self.passages, self.rrf_k = passages, rrf_k
         self.lexical = Bm25(passages)
-        self.embed = embed or default_embedder()
+        if embed is None:
+            embed, embed_query = default_embedder()
+        # Some models are trained with a short instruction in front of the question and none in front of the passage.
+        self.embed, self.embed_query = embed, embed_query or embed
         self.vectors = [_unit(v) for v in self.embed([p.searchable for p in passages])]
+        self.last_top_cosine = None
 
     def search(self, question: str) -> list[Hit]:
-        query = _unit(self.embed([question])[0])
+        query = _unit(self.embed_query([question])[0])
         cosine = [sum(a * b for a, b in zip(query, v)) for v in self.vectors]
         dense_order = sorted(range(len(self.passages)), key=lambda i: -cosine[i])
+        self.last_top_cosine = round(cosine[dense_order[0]], 3) if dense_order else None
         lexical_hits = self.lexical.rank(question)
         lexical_order = [self.passages.index(h.passage) for h in lexical_hits]
         supported = (lexical_hits and lexical_hits[0].score >= MIN_SCORE) or (dense_order and cosine[dense_order[0]] >= MIN_COSINE)
@@ -104,11 +109,14 @@ def _unit(vector) -> list[float]:
 
 
 def default_embedder(model: str = "BAAI/bge-small-en-v1.5"):
-    """A small English model that runs on a laptop CPU. Needs pip install -e ".[embeddings]"."""
+    """A small English model that runs on a laptop CPU. Needs pip install -e ".[embeddings]".
+
+    Returns two functions: one for passages and one for questions.
+    """
     from fastembed import TextEmbedding
 
     encoder = TextEmbedding(model_name=model)
-    return lambda texts: list(encoder.embed(list(texts)))
+    return (lambda texts: list(encoder.embed(list(texts)))), (lambda texts: list(encoder.query_embed(list(texts))))
 
 
 def readable(role: str, passages: list[Passage] | None = None) -> list[Passage]:
