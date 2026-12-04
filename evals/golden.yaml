@@ -1,0 +1,48 @@
+# The golden set. Each case is a question a person would ask, the role asking,
+# and the passage that holds the answer. I wrote the questions before tuning
+# anything, and the paraphrase cases on purpose share few words with the policy.
+#
+# kind: direct      uses the vocabulary of the policy
+#       paraphrase  says the same thing in other words
+#       no_answer   the corpus does not cover it, so the right result is nothing
+#       restricted  the answer exists, and this role may not read it
+
+cases:
+  - {kind: direct, role: employee, question: "How many vacation days do I earn per year?", expect: "vacation#Accrual"}
+  - {kind: direct, role: employee, question: "How far in advance do I have to request vacation?", expect: "vacation#Requesting time off"}
+  - {kind: direct, role: employee, question: "How many unused vacation days carry over to next year?", expect: "vacation#Carryover"}
+  - {kind: direct, role: employee, question: "Are unused vacation days paid when I leave the company?", expect: "vacation#Vacation at termination"}
+  - {kind: direct, role: employee, question: "What is the overtime rate on a company holiday?", expect: "overtime#Overtime rate"}
+  - {kind: direct, role: supervisor, question: "Are salaried managers eligible for overtime?", expect: "overtime#Who is eligible"}
+  - {kind: direct, role: employee, question: "What is the night shift premium?", expect: "night-shift#Premium"}
+  - {kind: direct, role: supervisor, question: "How many hours of rest are required between shifts?", expect: "night-shift#Rest between shifts"}
+  - {kind: direct, role: employee, question: "How many paid sick days do I have?", expect: "sick-leave#Paid sick days"}
+  - {kind: direct, role: employee, question: "When do I need a doctor's note?", expect: "sick-leave#Doctor's note"}
+  - {kind: direct, role: employee, question: "How many weeks of parental leave does the primary caregiver get?", expect: "parental-leave#Length of leave"}
+  - {kind: direct, role: employee, question: "How much notice do I give HR before parental leave?", expect: "parental-leave#Notice"}
+  - {kind: direct, role: employee, question: "Where is a hard hat required?", expect: "ppe#Required equipment"}
+  - {kind: direct, role: employee, question: "How often are safety boots replaced?", expect: "ppe#Replacement"}
+  - {kind: direct, role: employee, question: "What is the mileage reimbursement for a personal vehicle?", expect: "travel-expenses#Mileage"}
+  - {kind: direct, role: employee, question: "What is the deadline to submit expenses with receipts?", expect: "travel-expenses#Submitting expenses"}
+  - {kind: direct, role: employee, question: "How many days per week can office roles work remotely?", expect: "remote-work#Eligibility"}
+  - {kind: direct, role: employee, question: "What is the timesheet deadline for hourly employees?", expect: "payroll-calendar#Timesheet deadline"}
+  - {kind: direct, role: employee, question: "How much is the attendance bonus?", expect: "attendance-bonus#How it is earned"}
+  - {kind: direct, role: hr, question: "What is the pay range for band P3?", expect: "salary-bands#Band structure"}
+  - {kind: direct, role: hr, question: "How long do warnings stay in the employee file?", expect: "disciplinary#Records"}
+
+  - {kind: paraphrase, role: employee, question: "I was out with the flu for four days. What paperwork do I owe?", expect: "sick-leave#Doctor's note"}
+  - {kind: paraphrase, role: employee, question: "Do I get extra money for working after midnight?", expect: "night-shift#Premium"}
+  - {kind: paraphrase, role: employee, question: "When does my paycheck arrive?", expect: "payroll-calendar#Pay dates"}
+  - {kind: paraphrase, role: employee, question: "I drove my own car to a customer. Do I get anything back?", expect: "travel-expenses#Mileage"}
+  - {kind: paraphrase, role: employee, question: "Can I come back part time after having a baby?", expect: "parental-leave#Return to work"}
+  - {kind: paraphrase, role: employee, question: "I got to work 15 minutes late once this month. Do I lose my bonus?", expect: "attendance-bonus#What counts as excused"}
+  - {kind: paraphrase, role: employee, question: "What do guests have to wear in the plant?", expect: "ppe#Visitors"}
+
+  - {kind: no_answer, role: employee, question: "Can I bring my dog to work?"}
+  - {kind: no_answer, role: employee, question: "What is the dress code for the office?"}
+  - {kind: no_answer, role: employee, question: "Does the company match retirement contributions?"}
+  - {kind: no_answer, role: employee, question: "Who won the football game on Sunday?"}
+
+  - {kind: restricted, role: employee, question: "What is the pay range for band P3?"}
+  - {kind: restricted, role: supervisor, question: "How long do warnings stay in the employee file?"}
+  - {kind: restricted, role: employee, question: "What are the steps of the disciplinary process?"}
